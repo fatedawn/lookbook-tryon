@@ -8,7 +8,8 @@ const DEFAULT_BASE = "https://api.clothsyai.fabricvton.com/api/v1";
 interface StartBody {
   personImage?: string;
   garmentImage?: string;
-  garmentCategory?: string;
+  title?: string;
+  idempotencyKey?: string;
   sync?: boolean;
   consent?: {
     consent?: boolean;
@@ -18,7 +19,7 @@ interface StartBody {
 }
 
 function isFileId(v: string): boolean {
-  return /^img_[a-zA-Z0-9_-]+$/.test(v.trim());
+  return /^img_[a-zA-Z0-9._-]+$/.test(v.trim());
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -67,6 +68,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const garmentField = isFileId(body.garmentImage)
       ? { garmentImageId: body.garmentImage }
       : { garmentImageUrl: body.garmentImage };
+    const idempotencyKey = (body.idempotencyKey || `lb_${crypto.randomUUID()}`).slice(0, 128);
+    const title = body.title ? body.title.trim().slice(0, 120) : undefined;
 
     const started = Date.now();
     const upstream = await fetch(`${baseUrl}${endpoint}`, {
@@ -74,11 +77,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
       },
       body: JSON.stringify({
         ...personField,
         ...garmentField,
-        category: body.garmentCategory || "upper_body",
+        ...(title ? { title } : {}),
         consent: true,
       }),
     });

@@ -1,10 +1,6 @@
 export const CLOTHSY_DEFAULT_BASE = "https://api.clothsyai.fabricvton.com/api/v1";
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB Clothsy limit
-export const ALLOWED_IMAGE_MIME = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+export const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/png"]);
 
 export type TryOnExecutionMode = "live" | "sandbox";
 export type TryOnJobStatus = "pending" | "processing" | "success" | "failed";
@@ -12,7 +8,13 @@ export type TryOnJobStatus = "pending" | "processing" | "success" | "failed";
 export interface ClothsyUploadResult {
   id: string;
   mode: TryOnExecutionMode;
+  expiresAt?: string;
   expiresInHours: number;
+}
+
+export interface ClothsyAccountInfo {
+  credits: number;
+  scope: "account" | "key";
 }
 
 export interface TryOnConsentPayload {
@@ -24,7 +26,8 @@ export interface TryOnConsentPayload {
 export interface TryOnStartRequest {
   personImage: string;
   garmentImage: string;
-  garmentCategory?: "upper_body" | "lower_body" | "dresses" | "outerwear";
+  title?: string;
+  idempotencyKey?: string;
   sync?: boolean;
   consent: TryOnConsentPayload;
 }
@@ -72,7 +75,7 @@ export function validateImageUpload(mimeType: string, sizeBytes: number): Valida
   if (!ALLOWED_IMAGE_MIME.has(mimeType.toLowerCase())) {
     return {
       ok: false,
-      error: `Unsupported image format "${mimeType}". Clothsy AI accepts JPEG, PNG, or WebP.`,
+      error: `Unsupported image format "${mimeType}". Clothsy AI accepts JPEG or PNG.`,
     };
   }
   if (sizeBytes <= 0 || sizeBytes > MAX_UPLOAD_BYTES) {
@@ -85,7 +88,14 @@ export function validateImageUpload(mimeType: string, sizeBytes: number): Valida
 }
 
 export function isClothsyFileId(value: string): boolean {
-  return /^img_[a-zA-Z0-9_-]+$/.test(value.trim());
+  return /^img_[a-zA-Z0-9._-]+$/.test(value.trim());
+}
+
+export function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `lb_${crypto.randomUUID()}`;
+  }
+  return `lb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
 export function isValidImageReference(value: string): boolean {
@@ -128,6 +138,22 @@ export class ClothsyClient {
     };
   }
 
+  async getAccountCredits(): Promise<ClothsyAccountInfo> {
+    const res = await this.fetchImpl(`${this.baseUrl}/account`, {
+      method: "GET",
+      headers: this.authHeaders(),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(`Clothsy GET /account failed (${res.status}): ${detail.slice(0, 200)}`);
+    }
+    const data = (await res.json()) as { credits?: number; scope?: "account" | "key" };
+    return {
+      credits: typeof data.credits === "number" ? data.credits : 0,
+      scope: data.scope === "key" ? "key" : "account",
+    };
+  }
+
   async uploadImage(fileBlob: Blob, filename: string): Promise<ClothsyUploadResult> {
     const check = validateImageUpload(fileBlob.type || "image/jpeg", fileBlob.size);
     if (!check.ok) {
@@ -145,11 +171,11 @@ export class ClothsyClient {
       const detail = await res.text().catch(() => "");
       throw new Error(`Clothsy POST /images failed (${res.status}): ${detail.slice(0, 240)}`);
     }
-    const data = (await res.json()) as { id?: string };
+    const data = (await res.json()) as { id?: string; expiresAt?: string };
     if (!data.id) {
       throw new Error("Clothsy POST /images returned no file id.");
     }
-    return { id: data.id, mode: "live", expiresInHours: 24 };
+    return { id: data.id, mode: "live", expiresAt: data.expiresAt, expiresInHours: 24 };
   }
 
   async startTryOn(req: TryOnStartRequest): Promise<TryOnJobResponse> {
@@ -168,15 +194,20 @@ export class ClothsyClient {
     const garmentField = isClothsyFileId(req.garmentImage)
       ? { garmentImageId: req.garmentImage }
       : { garmentImageUrl: req.garmentImage };
+    const idempotencyKey = (req.idempotencyKey || generateIdempotencyKey()).slice(0, 128);
+    const title = req.title ? req.title.trim().slice(0, 120) : undefined;
 
     const started = Date.now();
     const res = await this.fetchImpl(`${this.baseUrl}${endpoint}`, {
       method: "POST",
-      headers: this.authHeaders({ "Content-Type": "application/json" }),
+      headers: this.authHeaders({
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      }),
       body: JSON.stringify({
         ...personField,
         ...garmentField,
-        category: req.garmentCategory || "upper_body",
+        ...(title ? { title } : {}),
         consent: true,
       }),
     });

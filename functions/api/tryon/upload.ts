@@ -5,7 +5,7 @@ interface Env {
 
 const DEFAULT_BASE = "https://api.clothsyai.fabricvton.com/api/v1";
 const MAX_BYTES = 4 * 1024 * 1024;
-const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED = new Set(["image/jpeg", "image/png"]);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
@@ -17,7 +17,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const mime = (file.type || "image/jpeg").toLowerCase();
     if (!ALLOWED.has(mime)) {
       return Response.json(
-        { error: `Unsupported image type "${mime}". Use JPEG, PNG, or WebP.` },
+        { error: `Unsupported image type "${mime}". Clothsy AI accepts JPEG or PNG.` },
         { status: 400 },
       );
     }

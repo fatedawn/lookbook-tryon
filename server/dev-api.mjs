@@ -5,6 +5,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 // Load optional .env file without external dependency
 function loadEnvFile() {
@@ -56,7 +57,7 @@ function readRawBody(req, limitBytes = 6 * 1024 * 1024) {
 }
 
 function isFileId(v) {
-  return /^img_[a-zA-Z0-9_-]+$/.test(String(v || "").trim());
+  return /^img_[a-zA-Z0-9._-]+$/.test(String(v || "").trim());
 }
 
 const server = http.createServer(async (req, res) => {
@@ -66,15 +67,33 @@ const server = http.createServer(async (req, res) => {
     const hasLiveKey = apiKey.length > 8 && !apiKey.includes("your_key_here");
 
     if (req.method === "GET" && url.pathname === "/api/health") {
+      let credits = null;
+      let creditScope = null;
+      if (hasLiveKey) {
+        try {
+          const acctRes = await fetch(`${CLOTHSY_BASE}/account`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+          });
+          if (acctRes.ok) {
+            const acct = await acctRes.json();
+            credits = typeof acct.credits === "number" ? acct.credits : null;
+            creditScope = acct.scope || null;
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
       return sendJson(res, 200, {
         ok: true,
         service: "lookbook-tryon-local",
         mode: hasLiveKey ? "live" : "sandbox",
         clothsyBase: CLOTHSY_BASE,
+        credits,
+        creditScope,
         geminiEnabled: Boolean((process.env.GEMINI_API_KEY || "").trim().length > 8),
         limits: {
           maxUploadBytes: 4 * 1024 * 1024,
-          allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+          allowedMimeTypes: ["image/jpeg", "image/png"],
           consentRequired: true,
           adultOnly: true,
         },
@@ -153,6 +172,10 @@ const server = http.createServer(async (req, res) => {
       const garmentField = isFileId(body.garmentImage)
         ? { garmentImageId: body.garmentImage }
         : { garmentImageUrl: body.garmentImage };
+      const idempotencyKey = String(
+        body.idempotencyKey || `lb_${crypto.randomUUID()}`,
+      ).slice(0, 128);
+      const title = body.title ? String(body.title).trim().slice(0, 120) : undefined;
 
       const started = Date.now();
       const upstream = await fetch(`${CLOTHSY_BASE}${endpoint}`, {
@@ -160,11 +183,12 @@ const server = http.createServer(async (req, res) => {
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
           ...personField,
           ...garmentField,
-          category: body.garmentCategory || "upper_body",
+          ...(title ? { title } : {}),
           consent: true,
         }),
       });

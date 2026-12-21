@@ -40,13 +40,33 @@ describe("Responsible AI Consent & Upload Validation", () => {
     expect(validateImageUpload("application/pdf", 5000).ok).toBe(false);
   });
 
-  it("recognizes Clothsy img_ file handles", () => {
+  it("recognizes Clothsy img_ file handles including JWT-style dots", () => {
     expect(isClothsyFileId("img_abc123_XYZ")).toBe(true);
+    expect(
+      isClothsyFileId(
+        "img_eyJhIjoiYWNjXzlYcjJrVjRuIn0.Qm9H3xkV2tTnR7wLp0sY8cJd4fA6uZ1eNqWb5gXyKhM",
+      ),
+    ).toBe(true);
     expect(isClothsyFileId("https://uselookbook.com/templates/west/nyc.jpg")).toBe(false);
   });
 });
 
 describe("ClothsyClient Server-Side Integration", () => {
+  it("reads account credit balance via GET /account", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ credits: 100, scope: "key" }),
+    });
+    const client = new ClothsyClient({
+      apiKey: "clothsy_live_test_token",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+    const acct = await client.getAccountCredits();
+    expect(acct.credits).toBe(100);
+    expect(acct.scope).toBe("key");
+  });
+
   it("uploads image via POST /images with Bearer auth", async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -95,9 +115,10 @@ describe("ClothsyClient Server-Side Integration", () => {
     });
 
     const started = await client.startTryOn({
-      personImage: "img_person_1",
+      personImage: "img_person_1.sig",
       garmentImage: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea",
-      garmentCategory: "outerwear",
+      title: "Terracotta Satin Bomber",
+      idempotencyKey: "req-test-12345678",
       sync: false,
       consent: {
         consent: true,
@@ -108,9 +129,12 @@ describe("ClothsyClient Server-Side Integration", () => {
     expect(started.id).toBe("tryon_42");
     expect(started.status).toBe("pending");
 
+    const headersSent = mockFetch.mock.calls[0][1].headers as Record<string, string>;
+    expect(headersSent["Idempotency-Key"]).toBe("req-test-12345678");
     const bodySent = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(bodySent.personImageId).toBe("img_person_1");
+    expect(bodySent.personImageId).toBe("img_person_1.sig");
     expect(bodySent.garmentImageUrl).toContain("unsplash.com");
+    expect(bodySent.title).toBe("Terracotta Satin Bomber");
     expect(bodySent.consent).toBe(true);
 
     const polled = await client.pollTryOn("tryon_42");

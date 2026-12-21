@@ -33,6 +33,7 @@ import {
 interface HealthInfo {
   mode: TryOnExecutionMode;
   clothsyBase: string;
+  credits: number | null;
   geminiEnabled: boolean;
 }
 
@@ -60,6 +61,7 @@ export default function App() {
   const [health, setHealth] = useState<HealthInfo>({
     mode: "sandbox",
     clothsyBase: "https://api.clothsyai.fabricvton.com/api/v1",
+    credits: null,
     geminiEnabled: false,
   });
 
@@ -100,7 +102,7 @@ export default function App() {
   const personInputRef = useRef<HTMLInputElement>(null);
   const garmentInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const refreshHealth = () => {
     fetch("/api/health")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -108,6 +110,7 @@ export default function App() {
           setHealth({
             mode: data.mode,
             clothsyBase: data.clothsyBase || "https://api.clothsyai.fabricvton.com/api/v1",
+            credits: typeof data.credits === "number" ? data.credits : null,
             geminiEnabled: Boolean(data.geminiEnabled),
           });
           setActiveResultMode(data.mode);
@@ -116,6 +119,10 @@ export default function App() {
       .catch(() => {
         // Static preview without backend proxy falls back cleanly to sandbox
       });
+  };
+
+  useEffect(() => {
+    refreshHealth();
   }, []);
 
   useEffect(() => {
@@ -281,7 +288,7 @@ export default function App() {
       body: JSON.stringify({
         personImage: personRef,
         garmentImage: garmentRef,
-        garmentCategory: garment.category,
+        title: garment.name,
         sync: syncMode,
         consent,
       }),
@@ -364,6 +371,9 @@ export default function App() {
     };
 
     setSavedLooks((prev) => [newLook, ...prev.slice(0, 23)]);
+    if (finalJob.mode === "live") {
+      refreshHealth();
+    }
     return personRef;
   }
 
@@ -476,7 +486,7 @@ export default function App() {
                 }`}
               />
               {health.mode === "live"
-                ? "Clothsy AI Live"
+                ? `Clothsy AI Live${health.credits !== null ? ` · ${health.credits} credits` : ""}`
                 : "Atelier Preview Sandbox"}
             </span>
 
@@ -554,7 +564,7 @@ export default function App() {
                   <input
                     ref={personInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png"
                     onChange={handlePersonFile}
                     className="hidden"
                   />
@@ -661,7 +671,7 @@ export default function App() {
                   <input
                     ref={garmentInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png"
                     onChange={handleGarmentFile}
                     className="hidden"
                   />
