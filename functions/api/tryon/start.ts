@@ -72,26 +72,36 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const title = body.title ? body.title.trim().slice(0, 120) : undefined;
 
     const started = Date.now();
-    const upstream = await fetch(`${baseUrl}${endpoint}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify({
-        ...personField,
-        ...garmentField,
-        ...(title ? { title } : {}),
-        consent: true,
-      }),
+    const requestPayload = JSON.stringify({
+      ...personField,
+      ...garmentField,
+      ...(title ? { title } : {}),
+      consent: true,
     });
-
-    if (!upstream.ok) {
-      const detail = await upstream.text().catch(() => "");
+    let upstream: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      upstream = await fetch(`${baseUrl}${endpoint}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: requestPayload,
+      });
+      if (upstream.ok || (upstream.status !== 502 && upstream.status !== 503)) {
+        break;
+      }
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      }
+    }
+    if (!upstream || !upstream.ok) {
+      const status = upstream ? upstream.status : 502;
+      const detail = upstream ? await upstream.text().catch(() => "") : "Upstream unreachable";
       return Response.json(
-        { error: `Clothsy ${endpoint} failed (${upstream.status}): ${detail.slice(0, 220)}` },
-        { status: upstream.status >= 400 && upstream.status < 500 ? 400 : 502 },
+        { error: `Clothsy ${endpoint} failed (${status}): ${detail.slice(0, 220)}` },
+        { status: status >= 400 && status < 500 ? 400 : 502 },
       );
     }
 
