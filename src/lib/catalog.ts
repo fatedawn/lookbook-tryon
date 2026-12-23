@@ -1,5 +1,8 @@
 import type { GarmentMetadata, ModelPreset } from "./stylist";
 
+const RAW_STUDIO_BASE =
+  "https://raw.githubusercontent.com/fatedawn/lookbook-tryon/main/public/studio";
+
 export const MODEL_PRESETS: ModelPreset[] = [
   {
     id: "model-nyc",
@@ -8,7 +11,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     undertone: "neutral",
     framing: "Three-quarter street editorial portrait, ideal for outerwear and layered tops.",
     imageUrl: "/studio/models/model-editorial-nyc.jpg",
-    publicHttpsUrl: "https://uselookbook.com/templates/west/nyc.jpg",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/models/model-editorial-nyc.jpg`,
     consentNote: "100% synthetic AI editorial adult model (18+ verified).",
   },
   {
@@ -18,7 +21,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     undertone: "warm",
     framing: "Warm ambient bistro light, ideal for tops, shirts, and refined outerwear.",
     imageUrl: "/studio/models/model-atelier-paris.jpg",
-    publicHttpsUrl: "https://uselookbook.com/templates/west/paris.jpg",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/models/model-atelier-paris.jpg`,
     consentNote: "100% synthetic AI editorial adult model (18+ verified).",
   },
   {
@@ -28,7 +31,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     undertone: "cool",
     framing: "Even studio key light on alabaster ground for highest garment-transfer fidelity.",
     imageUrl: "/studio/models/model-studio-tailored.jpg",
-    publicHttpsUrl: "https://uselookbook.com/templates/west/west-female-blazer.jpg",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/models/model-studio-tailored.jpg`,
     consentNote: "100% synthetic AI editorial adult model (18+ verified).",
   },
   {
@@ -38,7 +41,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     undertone: "warm",
     framing: "Natural outdoor golden-hour framing suited for jackets, shirts, and knitwear.",
     imageUrl: "/studio/models/model-menswear-urban.jpg",
-    publicHttpsUrl: "https://uselookbook.com/templates/west/west-city-professional.jpg",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/models/model-menswear-urban.jpg`,
     consentNote: "100% synthetic AI editorial adult model (18+ verified).",
   },
 ];
@@ -57,8 +60,7 @@ export const GARMENT_CATALOG: GarmentMetadata[] = [
     priceUsd: 245,
     estimatedCo2ReturnKg: 4.8,
     imageUrl: "/studio/garments/terracotta-bomber.jpg",
-    publicHttpsUrl:
-      "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/garments/terracotta-bomber.jpg`,
     bestOccasions: ["editorial-street", "weekend-resort"],
     stylingNotes: "Warm copper-terracotta tonal outerwear that pops cleanly over stone or black base layers.",
   },
@@ -75,8 +77,7 @@ export const GARMENT_CATALOG: GarmentMetadata[] = [
     priceUsd: 490,
     estimatedCo2ReturnKg: 6.4,
     imageUrl: "/studio/garments/noir-leather-jacket.jpg",
-    publicHttpsUrl:
-      "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/garments/noir-leather-jacket.jpg`,
     bestOccasions: ["gallery", "editorial-street"],
     stylingNotes: "Sharp notched lapel with asymmetric zip hardware; universally flattering high-contrast anchor.",
   },
@@ -93,8 +94,7 @@ export const GARMENT_CATALOG: GarmentMetadata[] = [
     priceUsd: 148,
     estimatedCo2ReturnKg: 3.6,
     imageUrl: "/studio/garments/chambray-shirt.jpg",
-    publicHttpsUrl:
-      "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=85",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/garments/chambray-shirt.jpg`,
     bestOccasions: ["smart-office", "weekend-resort"],
     stylingNotes: "Tailored collar and breathable chambray weave ideal for crisp smart-casual and layered studio fits.",
   },
@@ -111,8 +111,7 @@ export const GARMENT_CATALOG: GarmentMetadata[] = [
     priceUsd: 165,
     estimatedCo2ReturnKg: 3.9,
     imageUrl: "/studio/garments/alabaster-crewneck.jpg",
-    publicHttpsUrl:
-      "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=900&q=85",
+    publicHttpsUrl: `${RAW_STUDIO_BASE}/garments/alabaster-crewneck.jpg`,
     bestOccasions: ["weekend-resort", "editorial-street", "smart-office"],
     stylingNotes: "Clean gallery-white tonal silhouette that reflects soft light upward and pairs with tailored denim.",
   },
